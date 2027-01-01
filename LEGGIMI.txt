@@ -26,6 +26,13 @@ MP3 FUORI TEMPO
 Se sugli MP3 griglie e cue risultano tutte spostate dello stesso poco, scrivi la
 correzione in millisecondi nella casella in basso e premi di nuovo il pulsante.
 
+CHIAVETTA SENZA PLAYLIST
+Si converte lo stesso: in rekordbox trovi i brani in "Tutti i brani".
+
+AGGIORNAMENTI
+Il pulsante "Aggiornamenti" controlla se c'è una versione nuova e la scarica dal
+browser. "Rileggi" invece legge di nuovo la chiavetta.
+
 COSA SCRIVE
 Solo la cartella PIONEER sulla chiavetta. La libreria Engine e i brani non si
 toccano. Se c'è già una cartella PIONEER fatta da rekordbox, il programma si ferma.

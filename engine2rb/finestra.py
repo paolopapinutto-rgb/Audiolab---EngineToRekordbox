@@ -1,10 +1,11 @@
 import queue
 import threading
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import NOME, __version__, chiavetta, engine, rekordbox
+from . import NOME, __version__, aggiornamenti, chiavetta, engine, rekordbox
 
 
 class Finestra(tk.Tk):
@@ -26,7 +27,7 @@ class Finestra(tk.Tk):
         self.scelta = ttk.Combobox(alto, state="readonly")
         self.scelta.pack(side="left", fill="x", expand=True, padx=8)
         self.scelta.bind("<<ComboboxSelected>>", lambda e: self.apri(self.scelta.get()))
-        self.b_aggiorna = ttk.Button(alto, text="Aggiorna", command=self.aggiorna)
+        self.b_aggiorna = ttk.Button(alto, text="Rileggi", command=self.aggiorna)
         self.b_aggiorna.pack(side="left")
         self.b_sfoglia = ttk.Button(alto, text="Scegli…", command=self.sfoglia)
         self.b_sfoglia.pack(side="left", padx=(6, 0))
@@ -37,10 +38,12 @@ class Finestra(tk.Tk):
         self.b_rendi = ttk.Button(basso, text="Rendi compatibile", command=self.rendi,
                                   state="disabled")
         self.b_rendi.pack(side="right", anchor="s")
+        self.b_nuova = ttk.Button(basso, text="Aggiornamenti", command=self.cerca_versione)
+        self.b_nuova.pack(side="right", anchor="s")
         self.b_xml = ttk.Button(basso, text="Solo XML…", command=self.esporta_xml,
                                 state="disabled")
         self.b_xml.pack(side="right", anchor="s", padx=6)
-        self.stato = ttk.Label(basso, wraplength=380, justify="left")
+        self.stato = ttk.Label(basso, wraplength=300, justify="left")
         self.stato.pack(side="left", fill="x", expand=True)
 
         scelte = ttk.Frame(self, padding=(14, 0))
@@ -59,9 +62,10 @@ class Finestra(tk.Tk):
         centro = ttk.Frame(self, padding=(14, 4))
         centro.pack(fill="both", expand=True)
         self.albero = ttk.Treeview(centro, columns=("n",), selectmode="browse")
-        self.albero.heading("#0", text="Playlist", anchor="w")
+        self.albero.heading("#0", text="Brani e playlist", anchor="w")
         self.albero.heading("n", text="Brani")
         self.albero.column("n", width=80, anchor="e", stretch=False)
+        self.albero.bind("<<TreeviewOpen>>", lambda e: self._riempi())
         barra = ttk.Scrollbar(centro, command=self.albero.yview)
         self.albero.configure(yscrollcommand=barra.set)
         barra.pack(side="right", fill="y")
@@ -76,7 +80,7 @@ class Finestra(tk.Tk):
         self.occupato = True
         self.progresso = None
         self.stato["text"] = messaggio
-        for b in (self.b_aggiorna, self.b_sfoglia, self.b_rendi, self.b_xml):
+        for b in (self.b_aggiorna, self.b_sfoglia, self.b_rendi, self.b_xml, self.b_nuova):
             b["state"] = "disabled"
         self.scelta["state"] = "disabled"
 
@@ -96,7 +100,7 @@ class Finestra(tk.Tk):
             self.barra["value"] = 0
             self.b_rendi["text"] = "Rendi compatibile"
             self.occupato = False
-            self.b_aggiorna["state"] = self.b_sfoglia["state"] = "normal"
+            self.b_aggiorna["state"] = self.b_sfoglia["state"] = self.b_nuova["state"] = "normal"
             self.scelta["state"] = "readonly"
             if isinstance(errore, chiavetta.DaConfermare):
                 self.stato["text"] = riassunto(self.libreria)
@@ -137,7 +141,7 @@ class Finestra(tk.Tk):
                 self.scelta.set("")
                 self._mostra(None)
                 self.stato["text"] = ("Nessuna chiavetta Engine trovata. Collegala e premi "
-                                      "Aggiorna, oppure premi Scegli…")
+                                      "Rileggi, oppure premi Scegli…")
         self._in_sottofondo(engine.chiavette, dopo, "Cerco le chiavette…")
 
     def sfoglia(self):
@@ -160,8 +164,35 @@ class Finestra(tk.Tk):
             for n in nodi:
                 i = self.albero.insert(padre, "end", text=n.nome, values=(len(n.brani),), open=True)
                 aggiungi(i, n.figli)
+        self.albero.insert("", "end", iid="tutti", text="Tutti i brani", values=(len(lib.brani),))
+        self.albero.insert("tutti", "end", iid="attesa")
         aggiungi("", lib.playlist)
+        if not lib.playlist:
+            self.albero.item("tutti", open=True)
+            self._riempi()
         self.stato["text"] = riassunto(lib)
+
+    def _riempi(self):
+        """I titoli si mettono solo quando si apre «Tutti i brani»: possono essere migliaia."""
+        if not self.albero.exists("attesa") or not self.albero.item("tutti", "open"):
+            return
+        self.albero.delete("attesa")
+        for b in sorted(self.libreria.brani.values(), key=lambda b: (b.artista.lower(), b.titolo.lower())):
+            nome = f"{b.artista} - {b.titolo}" if b.artista else b.titolo
+            self.albero.insert("tutti", "end", text=nome + ("" if b.esiste else "  (file non trovato)"))
+
+    def cerca_versione(self):
+        prima = self.stato["text"]
+
+        def dopo(nuova):
+            self.stato["text"] = prima
+            if nuova is None:
+                messagebox.showinfo(NOME, f"Hai già l'ultima versione ({__version__}).", parent=self)
+            elif messagebox.askyesno(NOME, (
+                    f"C'è la versione {nuova[0]} (tu hai la {__version__}).\n\nVuoi scaricarla? "
+                    "Poi chiudi il programma e sostituiscilo con quello nuovo."), parent=self):
+                webbrowser.open(nuova[1])
+        self._in_sottofondo(aggiornamenti.cerca, dopo, "Cerco aggiornamenti…")
 
     def rendi(self, sostituisci=False):
         if self.occupato:           # durante la scrittura il pulsante diventa «Annulla»
@@ -219,6 +250,9 @@ class Finestra(tk.Tk):
 
 def riassunto(lib):
     righe = [f"{len(lib.brani)} brani, {len(list(lib.tutte()))} playlist."]
+    if not lib.playlist:
+        righe[0] = (f"{len(lib.brani)} brani. Su questa chiavetta non ci sono playlist: "
+                    "in rekordbox li trovi in Tutti i brani.")
     if lib.mancanti:
         righe.append(f"Attenzione: {len(lib.mancanti)} file non trovati sulla chiavetta.")
     if lib.streaming:

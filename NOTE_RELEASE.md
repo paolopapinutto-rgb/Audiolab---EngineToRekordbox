@@ -1,8 +1,9 @@
-Ora ci sono anche le forme d'onda: blu, a colori e a tre bande (CDJ-3000). La prima volta serve circa un secondo a brano, poi si fanno solo i brani nuovi.
+- L'elenco mostra anche **Tutti i brani**, con artista e titolo.
+- Avviso chiaro quando la chiavetta non ha playlist.
+- Nuovo pulsante **Aggiornamenti**: controlla se c'è una versione più recente e la scarica.
+- Il pulsante «Aggiorna» in alto ora si chiama «Rileggi», per non confonderli.
 
-La chiavetta contiene quindi brani, playlist, griglie, hot cue, loop e forme d'onda, usando gli stessi file audio di Engine.
-
-**Versione di prova:** non ancora verificata con rekordbox e con lettori veri. Provala su una copia della chiavetta.
+**Versione di prova:** non ancora verificata su lettori veri. Provala su una copia della chiavetta.
 
 - **Mac con Catalina o Intel:** `EngineToRekordbox_Mac_Intel.zip`
 - **Mac Apple Silicon:** `EngineToRekordbox_Mac_AppleSilicon.zip`

@@ -8,6 +8,16 @@ def main():
     if len(sys.argv) == 4 and sys.argv[1] == "--converti":
         rekordbox.salva(engine.leggi(sys.argv[2]), sys.argv[3])
         return
+    if sys.argv[1:] == ["--prova-aggiornamenti"]:
+        from urllib.error import HTTPError
+
+        from engine2rb import aggiornamenti
+        try:
+            aggiornamenti.cerca()
+        except RuntimeError as e:       # se GitHub risponde «troppe richieste» la rete funziona
+            if not isinstance(e.__cause__, HTTPError):
+                raise
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "--prova-finestra":
         prova_finestra(sys.argv[2])
         return
@@ -34,6 +44,7 @@ def prova_finestra(cartella):
             f.after(100, aspetta, pronto, poi, giri - 1)
     f.after(1000, aspetta, lambda: not f.occupato, lambda: (
         f.apri(cartella), aspetta(lambda: f.libreria and not f.occupato, lambda: (
+            errori.extend([] if f.albero.exists("tutti") else ["manca l'elenco dei brani"]),
             f.b_rendi.invoke(), aspetta(lambda: messaggi, f.destroy)))))
     f.mainloop()
     if errori or not messaggi:
