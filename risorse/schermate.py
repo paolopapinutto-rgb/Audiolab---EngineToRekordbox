@@ -1,4 +1,6 @@
 """Schermate per le istruzioni, con una libreria inventata: xvfb-run python risorse/schermate.py"""
+import base64
+import io
 import subprocess
 import sys
 import types
@@ -20,13 +22,19 @@ serata = engine.Playlist(1, "Serata", [], [engine.Playlist(2, "Apertura", [1, 2,
 lib = engine.Libreria(Path("F:/Engine Library"), "3.0.2", brani, [serata, engine.Playlist(4, "Nuovi", [3, 5, 8])])
 engine.chiavette = lambda: []
 f = finestra.Finestra()
-finestra.ttk.Style(f).theme_use("clam")
-f.geometry("680x500+20+20")
+f.geometry("700x600+20+20")
 
 
 def scatta(nome, menu=False):
     f.update()
     w, h, x, y = f.winfo_width(), f.winfo_height(), f.winfo_rootx(), f.winfo_rooty()
+    if sys.platform == "win32":         # nella compilazione: serve solo a vedere com'è venuta
+        from PIL import ImageGrab
+        i = ImageGrab.grab((x - 8, y - 32, x + w + 8, y + h + 8)).convert("RGB")
+        b = io.BytesIO()
+        i.save(b, "JPEG", quality=70)
+        print(f"IMMAGINE {nome} {base64.b64encode(b.getvalue()).decode()}")
+        return
     subprocess.run(["import", "-window", "root", "-crop", f"{w}x{h}+{x}+{y}", "+repage", str(QUI / nome)], check=True)
 
 
@@ -40,14 +48,15 @@ def pronta():
     scatta("schermata_pronta.png")
     f._prepara_menu()
     f.after(300, lambda: (scatta("schermata_menu.png"), f.menu.unpost(), fine()))
-    f.menu.post(f.b_altro.winfo_rootx(), f.b_altro.winfo_rooty() - f.menu.winfo_reqheight())
+    f.menu.post(f.b_altro.winfo_rootx(), f.b_altro.winfo_rooty() + f.b_altro.winfo_height())
 
 
 def fine():
     f.albero.item("tutti", open=False)
-    f.barra.configure(maximum=8, value=5)
+    f.barra.imposta(5, 8)
     f.stato["text"] = "Fatti 5 brani di 8…"
-    f.b_rendi["text"] = "Annulla"
+    f.b_rendi.configure(text="Annulla", style="Annulla.TButton")
+    scatta("schermata_lavoro.png")
     f.destroy()
 
 

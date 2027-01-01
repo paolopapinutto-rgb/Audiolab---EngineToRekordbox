@@ -1,6 +1,8 @@
-- **Installer** per Windows e immagini disco per Mac.
-- **Nuova icona.**
-- **Istruzioni in PDF**, anche dentro l'app in Altro → Istruzioni.
+- **Nuova interfaccia nera** con verde e blu.
+- La finestra si apre più grande e il menu «Altro» è in alto a destra.
+- Istruzioni in PDF con le nuove schermate.
+
+La conversione è la stessa della 0.7: le chiavette già pronte non vanno rifatte.
 
 **Quale file scaricare**
 

@@ -130,7 +130,7 @@ tabella([["Lettore", "Cosa serve"], ["Denon DJ con Engine", "Niente: la parte En
 P("I file a 96 kHz non suonano su molti lettori meno recenti, che arrivano a 48 kHz.")
 
 titolo("7. Il menu Altro")
-immagine("schermata_menu.png", 104 * mm, "Il menu si apre accanto a «Rendi compatibile».")
+immagine("schermata_menu.png", 92 * mm, "Il menu si apre in alto a destra.")
 elenco(["<b>Esporta solo XML:</b> crea un file da importare nel programma rekordbox, senza griglie né forme d'onda. Per la chiavetta non serve. Salvalo sul computer, non sulla chiavetta.",
         "<b>Correzione MP3:</b> sposta griglie e cue dei soli MP3, se in rekordbox risultano tutte fuori dello stesso poco. Numero negativo se la riga della griglia cade dopo la cassa, positivo se cade prima.",
         "<b>Istruzioni:</b> apre questo documento.", "<b>Aggiornamenti:</b> controlla se c'è una versione nuova e la scarica dal browser."], False)

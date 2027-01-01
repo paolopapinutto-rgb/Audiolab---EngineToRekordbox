@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from . import NOME, __version__, aggiornamenti, chiavetta, engine, rekordbox
+from . import NOME, __version__, aggiornamenti, chiavetta, engine, rekordbox, tema
 
 
 def risorsa(nome):
@@ -25,8 +25,9 @@ class Finestra(tk.Tk):
         self.icona = tk.PhotoImage(file=risorsa("icona.png"))
         if sys.platform != "darwin":        # sul Mac l'icona è già quella dell'app
             self.iconphoto(True, self.icona)
-        self.geometry("680x560")
-        self.minsize(520, 400)
+        self.geometry("740x640")
+        self.minsize(600, 460)
+        self.immagini, f = tema.applica(self, risorsa("tema"))
         self.libreria = None
         self.coda = queue.Queue()
         self.progresso = None
@@ -35,54 +36,72 @@ class Finestra(tk.Tk):
         self.ferma = threading.Event()
         self.protocol("WM_DELETE_WINDOW", self.chiudi)
 
-        alto = ttk.Frame(self, padding=(14, 14, 14, 6))
-        alto.pack(fill="x")
-        ttk.Label(alto, text="Chiavetta Engine:").pack(side="left")
-        self.scelta = ttk.Combobox(alto, state="readonly")
-        self.scelta.pack(side="left", fill="x", expand=True, padx=8)
-        self.scelta.bind("<<ComboboxSelected>>", lambda e: self.apri(self.scelta.get()))
-        self.b_aggiorna = ttk.Button(alto, text="Rileggi", command=self.aggiorna)
-        self.b_aggiorna.pack(side="left")
-        self.b_sfoglia = ttk.Button(alto, text="Scegli…", command=self.sfoglia)
-        self.b_sfoglia.pack(side="left", padx=(6, 0))
-
-        # il basso va messo prima del centro: resta visibile anche a finestra piccola
-        basso = ttk.Frame(self, padding=(14, 6, 14, 14))
-        basso.pack(side="bottom", fill="x")
-        self.b_rendi = ttk.Button(basso, text="Rendi compatibile", command=self.rendi,
-                                  state="disabled")
-        self.b_rendi.pack(side="right", anchor="s")
-        self.b_altro = ttk.Menubutton(basso, text="Altro")
+        testa = ttk.Frame(self, padding=(18, 16, 18, 10))
+        testa.pack(fill="x")
+        ttk.Label(testa, image=self.immagini["icona"]).pack(side="left")
+        nome = ttk.Frame(testa, padding=(12, 0))
+        nome.pack(side="left")
+        riga = ttk.Frame(nome)
+        riga.pack(anchor="w")
+        for parola, colore in (("Engine", tema.VERDE), ("To", tema.TESTO), ("Rekordbox", tema.BLU)):
+            tk.Label(riga, text=parola, bg=tema.NERO, fg=colore, font=f(16, "bold"), bd=0, padx=0,
+                     highlightthickness=0).pack(side="left")
+        ttk.Label(nome, text="Una chiavetta, due librerie", style="Grigio.TLabel", font=f(9)).pack(anchor="w")
+        self.b_altro = ttk.Menubutton(testa, text="Altro  ▾")
         self.menu = tk.Menu(self.b_altro, tearoff=False, postcommand=self._prepara_menu)
+        tema.menu(self.menu, f)
         self.menu.add_command(label="Esporta solo XML…", command=self.esporta_xml)
         self.menu.add_command(label="Correzione MP3…", command=self.correggi_mp3)
         self.menu.add_separator()
         self.menu.add_command(label="Istruzioni", command=self.istruzioni)
         self.menu.add_command(label="Aggiornamenti", command=self.cerca_versione)
         self.b_altro["menu"] = self.menu
-        self.b_altro.pack(side="right", anchor="s", padx=6)
-        self.stato = ttk.Label(basso, wraplength=300, justify="left")
-        self.stato.pack(side="left", fill="x", expand=True)
+        self.b_altro.pack(side="right")
 
-        scelte = ttk.Frame(self, padding=(14, 0))
+        alto = ttk.Frame(self, padding=(18, 2, 18, 10))
+        alto.pack(fill="x")
+        self.b_sfoglia = ttk.Button(alto, text="Scegli…", command=self.sfoglia)
+        self.b_sfoglia.pack(side="right", padx=(8, 0))
+        self.b_aggiorna = ttk.Button(alto, text="Rileggi", command=self.aggiorna)
+        self.b_aggiorna.pack(side="right", padx=(8, 0))
+        self.spia = ttk.Label(alto, text="●", style="Grigio.TLabel")     # verde se la chiavetta è letta
+        self.spia.pack(side="left", padx=(0, 6))
+        self.scelta = ttk.Combobox(alto, state="readonly", font=f(10))
+        self.scelta.pack(side="left", fill="x", expand=True)
+        self.scelta.bind("<<ComboboxSelected>>", lambda e: self.apri(self.scelta.get()))
+
+        # il basso va messo prima del centro: resta visibile anche a finestra piccola
+        basso = ttk.Frame(self, padding=(18, 8, 18, 18))
+        basso.pack(side="bottom", fill="x")
+        self.b_rendi = ttk.Button(basso, text="Rendi compatibile", command=self.rendi,
+                                  state="disabled", style="Primo.TButton")
+        self.b_rendi.pack(side="right")
+        self.stato = ttk.Label(basso, style="Grigio.TLabel", justify="left")
+        self.stato.pack(side="left", fill="x", expand=True, padx=(0, 12))
+        self.stato.bind("<Configure>", lambda e: self.stato.configure(wraplength=max(e.width - 4, 100)))
+
+        scelte = ttk.Frame(self, padding=(18, 10, 18, 4))
         scelte.pack(side="bottom", fill="x")
-        self.barra = ttk.Progressbar(scelte)
-        self.barra.pack(side="bottom", fill="x", pady=(6, 0))
+        self.barra = tema.Avanzamento(scelte)
+        self.barra.pack(side="bottom", fill="x", pady=(8, 0))
         self.onde = tk.BooleanVar(value=True)
         ttk.Checkbutton(scelte, text="Crea anche le forme d'onda (la prima volta ci mette di più)",
-                        variable=self.onde).pack(side="top", anchor="w", pady=(0, 4))
+                        variable=self.onde).pack(side="top", anchor="w")
 
-        centro = ttk.Frame(self, padding=(14, 4))
+        centro = ttk.Frame(self, padding=(18, 0))
         centro.pack(fill="both", expand=True)
-        self.albero = ttk.Treeview(centro, columns=("n",), selectmode="browse")
-        self.albero.heading("#0", text="Brani e playlist", anchor="w")
-        self.albero.heading("n", text="Brani")
-        self.albero.column("n", width=80, anchor="e", stretch=False)
+        self.albero = ttk.Treeview(centro, columns=("n",), selectmode="browse", height=5)
+        self.albero.heading("#0", text="BRANI E PLAYLIST", anchor="w")
+        self.albero.heading("n", text="BRANI", anchor="e")
+        self.albero.column("n", width=90, anchor="e", stretch=False)
+        self.albero.tag_configure("tutti", foreground=tema.VERDE)
+        self.albero.tag_configure("playlist", foreground=tema.PLAYLIST)
         self.albero.bind("<<TreeviewOpen>>", lambda e: self._riempi())
         barra = ttk.Scrollbar(centro, command=self.albero.yview)
         self.albero.configure(yscrollcommand=barra.set)
         barra.pack(side="right", fill="y")
         self.albero.pack(side="left", fill="both", expand=True)
+        tema.barra_titolo_scura(self)
 
         self.after(100, self._controlla)
         self.after(150, self.aggiorna)
@@ -110,8 +129,8 @@ class Finestra(tk.Tk):
         except queue.Empty:
             pass
         else:
-            self.barra["value"] = 0
-            self.b_rendi["text"] = "Rendi compatibile"
+            self.barra.imposta(0)
+            self.b_rendi.configure(text="Rendi compatibile", style="Primo.TButton")
             self.occupato = False
             self.b_aggiorna["state"] = self.b_sfoglia["state"] = self.b_altro["state"] = "normal"
             self.scelta["state"] = "readonly"
@@ -131,7 +150,7 @@ class Finestra(tk.Tk):
                 self.b_rendi["state"] = pronta
         if self.progresso and self.occupato:
             fatti, totale = self.progresso
-            self.barra.configure(maximum=totale, value=fatti)
+            self.barra.imposta(fatti, totale)
             self.stato["text"] = f"Fatti {fatti} brani di {totale}…"
         self.after(100, self._controlla)
 
@@ -168,15 +187,16 @@ class Finestra(tk.Tk):
 
     def _mostra(self, lib):
         self.libreria = lib
+        self.spia["foreground"] = tema.VERDE if lib else tema.SPENTO
         self.albero.delete(*self.albero.get_children())
         if lib is None:
             return
 
         def aggiungi(padre, nodi):
             for n in nodi:
-                i = self.albero.insert(padre, "end", text=n.nome, values=(len(n.brani),), open=True)
+                i = self.albero.insert(padre, "end", text=n.nome, values=(len(n.brani),), open=True, tags="playlist")
                 aggiungi(i, n.figli)
-        self.albero.insert("", "end", iid="tutti", text="Tutti i brani", values=(len(lib.brani),))
+        self.albero.insert("", "end", iid="tutti", text="Tutti i brani", values=(len(lib.brani),), tags="tutti")
         self.albero.insert("tutti", "end", iid="attesa")
         aggiungi("", lib.playlist)
         if not lib.playlist:
@@ -258,7 +278,7 @@ class Finestra(tk.Tk):
                 "Versione di prova: controllala bene prima di usarla in serata."), parent=self)
         self._in_sottofondo(lambda: chiavetta.rendi_compatibile(
             lib, sostituisci, self.mp3, avanza, self.ferma, con_onde), dopo, "Scrivo la parte Pioneer…")
-        self.b_rendi.configure(text="Annulla", state="normal")
+        self.b_rendi.configure(text="Annulla", state="normal", style="Annulla.TButton")
 
     def esporta_xml(self):
         lib = self.libreria
