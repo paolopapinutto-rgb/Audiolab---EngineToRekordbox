@@ -4,7 +4,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import NOME, __version__, engine, rekordbox
+from . import NOME, __version__, chiavetta, engine, rekordbox
 
 
 class Finestra(tk.Tk):
@@ -31,10 +31,13 @@ class Finestra(tk.Tk):
         # il basso va messo prima del centro: resta visibile anche a finestra piccola
         basso = ttk.Frame(self, padding=(14, 6, 14, 14))
         basso.pack(side="bottom", fill="x")
-        self.b_converti = ttk.Button(basso, text="Converti…", command=self.converti,
-                                     state="disabled")
-        self.b_converti.pack(side="right", anchor="s")
-        self.stato = ttk.Label(basso, wraplength=500, justify="left")
+        self.b_rendi = ttk.Button(basso, text="Rendi compatibile", command=self.rendi,
+                                  state="disabled")
+        self.b_rendi.pack(side="right", anchor="s")
+        self.b_xml = ttk.Button(basso, text="Solo XML…", command=self.esporta_xml,
+                                state="disabled")
+        self.b_xml.pack(side="right", anchor="s", padx=6)
+        self.stato = ttk.Label(basso, wraplength=380, justify="left")
         self.stato.pack(side="left", fill="x", expand=True)
 
         centro = ttk.Frame(self, padding=(14, 4))
@@ -56,7 +59,7 @@ class Finestra(tk.Tk):
             return
         self.occupato = True
         self.stato["text"] = messaggio
-        for b in (self.b_aggiorna, self.b_sfoglia, self.b_converti):
+        for b in (self.b_aggiorna, self.b_sfoglia, self.b_rendi, self.b_xml):
             b["state"] = "disabled"
         self.scelta["state"] = "disabled"
 
@@ -76,12 +79,17 @@ class Finestra(tk.Tk):
             self.occupato = False
             self.b_aggiorna["state"] = self.b_sfoglia["state"] = "normal"
             self.scelta["state"] = "readonly"
-            if errore:
+            if isinstance(errore, chiavetta.DaConfermare):
+                self.stato["text"] = riassunto(self.libreria)
+                if messagebox.askyesno(NOME, str(errore), parent=self):
+                    self.rendi(sostituisci=True)
+            elif errore:
                 self.stato["text"] = "Operazione non riuscita."
                 messagebox.showerror(NOME, str(errore), parent=self)
             else:
                 dopo(esito)
-            self.b_converti["state"] = "normal" if self.libreria else "disabled"
+            pronta = "normal" if self.libreria and not self.occupato else "disabled"
+            self.b_rendi["state"] = self.b_xml["state"] = pronta
         self.after(100, self._controlla)
 
     def aggiorna(self):
@@ -120,7 +128,19 @@ class Finestra(tk.Tk):
         aggiungi("", lib.playlist)
         self.stato["text"] = riassunto(lib)
 
-    def converti(self):
+    def rendi(self, sostituisci=False):
+        lib = self.libreria
+
+        def dopo(quanti):
+            self.stato["text"] = f"Chiavetta pronta: {quanti} brani. " + riassunto(lib)
+            messagebox.showinfo(NOME, (
+                f"Fatto: {quanti} brani ora si vedono anche da rekordbox.\n\n"
+                "Espelli la chiavetta prima di scollegarla.\n\n"
+                "Versione di prova: controllala bene prima di usarla in serata."), parent=self)
+        self._in_sottofondo(lambda: chiavetta.rendi_compatibile(lib, sostituisci), dopo,
+                            "Scrivo la parte Pioneer…")
+
+    def esporta_xml(self):
         lib = self.libreria
         f = filedialog.asksaveasfilename(
             parent=self, title="Salva l'XML per rekordbox", defaultextension=".xml",

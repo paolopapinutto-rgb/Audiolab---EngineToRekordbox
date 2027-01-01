@@ -1,4 +1,4 @@
-"""Lettura della libreria Engine DJ. La chiavetta non viene mai modificata:
+"""Lettura della libreria Engine DJ, che non viene mai modificata:
 il database viene copiato in una cartella temporanea e letto da lì."""
 import os
 import shutil
@@ -7,6 +7,7 @@ import string
 import sys
 import tempfile
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 TONALITA = ["C", "Am", "G", "Em", "D", "Bm", "A", "F#m", "E", "Dbm", "B", "Abm",
@@ -37,6 +38,10 @@ class Brano:
     bitrate: int = 0
     byte: int = 0
     stelle: int = 0
+    aggiunto: str = ""
+    frequenza: int = 44100
+    sul_usb: str = ""           # percorso dalla radice della chiavetta
+    anlz: str = ""              # file di analisi Pioneer
 
 
 @dataclass
@@ -121,6 +126,14 @@ def _numero(v, tipo=int):
         return 0
 
 
+def _data(v):
+    """Engine salva le date come secondi dal 1970."""
+    try:
+        return datetime.fromtimestamp(int(v), timezone.utc).date().isoformat() if int(v) > 0 else ""
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ""
+
+
 def _percorso(lib, relativo):
     """I percorsi di Engine sono relativi a «Engine Library»."""
     rel = relativo.replace("\\", "/")
@@ -198,7 +211,8 @@ def _leggi_db(db, lib):
             tonalita=TONALITA[k] if isinstance(k, int) and 0 <= k < 24 else "",
             anno=_numero(r.get("year")), durata=_numero(r.get("length")), bpm=bpm,
             bitrate=_numero(r.get("bitrate")), byte=_numero(r.get("fileBytes")),
-            stelle=min(5, round(_numero(r.get("rating")) / 20)))
+            stelle=min(5, round(_numero(r.get("rating")) / 20)),
+            aggiunto=_data(r.get("dateAdded")))
         origine[(_testo(r.get("originDatabaseUuid")), r.get("originTrackId"))] = r["id"]
 
     # voci delle playlist

@@ -63,7 +63,8 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then A=dist/EngineToRekordbox.exe; else A=dist/EngineToRekordbox.app/Contents/MacOS/EngineToRekordbox; fi
           "$A" --converti usb prova.xml
           grep -q "Prima &amp;" prova.xml
-          "$A" --prova-finestra
+          "$A" --prova-finestra "$PWD/usb"
+          test -f usb/PIONEER/rekordbox/export.pdb
       - name: Pacchetto
         run: |
           mkdir pacchetto
