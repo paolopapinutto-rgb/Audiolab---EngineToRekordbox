@@ -1,4 +1,9 @@
+import os
 import queue
+import shutil
+import subprocess
+import sys
+import tempfile
 import threading
 import tkinter as tk
 import webbrowser
@@ -8,10 +13,18 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from . import NOME, __version__, aggiornamenti, chiavetta, engine, rekordbox
 
 
+def risorsa(nome):
+    """File incluso nell'app, sia compilata sia avviata dai sorgenti."""
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).parent.parent)) / "risorse" / nome
+
+
 class Finestra(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(f"{NOME} {__version__}")
+        self.icona = tk.PhotoImage(file=risorsa("icona.png"))
+        if sys.platform != "darwin":        # sul Mac l'icona è già quella dell'app
+            self.iconphoto(True, self.icona)
         self.geometry("680x560")
         self.minsize(520, 400)
         self.libreria = None
@@ -44,6 +57,7 @@ class Finestra(tk.Tk):
         self.menu.add_command(label="Esporta solo XML…", command=self.esporta_xml)
         self.menu.add_command(label="Correzione MP3…", command=self.correggi_mp3)
         self.menu.add_separator()
+        self.menu.add_command(label="Istruzioni", command=self.istruzioni)
         self.menu.add_command(label="Aggiornamenti", command=self.cerca_versione)
         self.b_altro["menu"] = self.menu
         self.b_altro.pack(side="right", anchor="s", padx=6)
@@ -193,6 +207,18 @@ class Finestra(tk.Tk):
         if n is not None:
             self.mp3 = n
 
+    def istruzioni(self):
+        try:
+            # copia fuori dall'app: quella interna sparisce quando si chiude il programma
+            f = Path(tempfile.gettempdir()) / f"{NOME}_Istruzioni.pdf"
+            shutil.copyfile(risorsa("Istruzioni.pdf"), f)
+            if sys.platform == "win32":
+                os.startfile(f)
+            else:
+                subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(f)])
+        except OSError as e:
+            messagebox.showerror(NOME, f"Non riesco ad aprire le istruzioni:\n{e}", parent=self)
+
     def cerca_versione(self):
         prima = self.stato["text"]
 
@@ -202,7 +228,7 @@ class Finestra(tk.Tk):
                 messagebox.showinfo(NOME, f"Hai già l'ultima versione ({__version__}).", parent=self)
             elif messagebox.askyesno(NOME, (
                     f"C'è la versione {nuova[0]} (tu hai la {__version__}).\n\nVuoi scaricarla? "
-                    "Poi chiudi il programma e sostituiscilo con quello nuovo."), parent=self):
+                    "Poi chiudi il programma e apri il file scaricato per installarla."), parent=self):
                 webbrowser.open(nuova[1])
         self._in_sottofondo(aggiornamenti.cerca, dopo, "Cerco aggiornamenti…")
 

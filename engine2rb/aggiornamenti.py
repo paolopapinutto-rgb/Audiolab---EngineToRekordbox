@@ -18,8 +18,8 @@ def _numeri(v):
 
 def pacchetto():
     if sys.platform == "win32":
-        return f"{NOME}_Windows.zip"
-    return f"{NOME}_Mac_{'AppleSilicon' if platform.machine() == 'arm64' else 'Intel'}.zip"
+        return f"{NOME}_Setup.exe"
+    return f"{NOME}_Mac_{'AppleSilicon' if platform.machine() == 'arm64' else 'Intel'}.dmg"
 
 
 def scegli(release):

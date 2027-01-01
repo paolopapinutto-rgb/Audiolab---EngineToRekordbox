@@ -46,6 +46,7 @@ def prova_finestra(cartella):
         f.apri(cartella), aspetta(lambda: f.libreria and not f.occupato, lambda: (
             errori.extend([] if f.albero.exists("tutti") else ["manca l'elenco dei brani"]),
             f._prepara_menu(),
+            errori.extend([] if finestra.risorsa("Istruzioni.pdf").is_file() else ["mancano le istruzioni"]),
             errori.extend([] if f.menu.entrycget(0, "state") == "normal" else ["menu"]),
             f.b_rendi.invoke(), aspetta(lambda: messaggi, f.destroy)))))
     f.mainloop()

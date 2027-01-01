@@ -52,9 +52,12 @@ SOLO XML
 Altro > Esporta solo XML crea un file da importare nel programma rekordbox, senza
 scrivere sulla chiavetta.
 
-PRIMO AVVIO
-Mac: clic destro sull'app > Apri. Se resta bloccata: Impostazioni di Sistema >
-Privacy e sicurezza > Apri comunque.
-Windows: se compare SmartScreen, Ulteriori informazioni > Esegui comunque.
+INSTALLAZIONE
+Windows: apri EngineToRekordbox_Setup.exe. Se compare SmartScreen, Ulteriori
+informazioni > Esegui comunque.
+Mac: apri il file .dmg (Intel da Catalina in poi, oppure AppleSilicon) e trascina
+l'app in Applicazioni. La prima volta clic destro > Apri. Se resta bloccata:
+Impostazioni di Sistema > Privacy e sicurezza > Apri comunque.
+Le istruzioni complete sono in Altro > Istruzioni.
 
 Il programma usa ffmpeg (ffmpeg.org) per decodificare l'audio.

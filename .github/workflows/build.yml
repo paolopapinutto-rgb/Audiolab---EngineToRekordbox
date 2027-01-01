@@ -55,11 +55,12 @@ jobs:
       - run: python -m pytest tests -q
       - name: Compila per Windows
         if: runner.os == 'Windows'
-        run: python -m PyInstaller --noconfirm --onefile --windowed --name EngineToRekordbox --collect-all imageio_ffmpeg --collect-data certifi app.py
+        run: python -m PyInstaller --noconfirm --onefile --windowed --name EngineToRekordbox --icon risorse/icona.ico --add-data "risorse/icona.png:risorse" --add-data "risorse/Istruzioni.pdf:risorse" --collect-all imageio_ffmpeg --collect-data certifi app.py
       - name: Compila per Mac
         if: runner.os == 'macOS'
         run: |
-          python -m PyInstaller --noconfirm --windowed --name EngineToRekordbox \
+          python -m PyInstaller --noconfirm --windowed --name EngineToRekordbox --icon risorse/icona.icns \
+            --add-data "risorse/icona.png:risorse" --add-data "risorse/Istruzioni.pdf:risorse" \
             --osx-bundle-identifier it.paolopapinutto.enginetorekordbox \
             --collect-all imageio_ffmpeg --collect-data certifi app.py
       - name: L'app Intel deve aprirsi su Catalina
@@ -83,22 +84,51 @@ jobs:
           import json
           r = json.load(open('usb/PIONEER/engine2rb.json', encoding='utf-8'))
           assert r['pdb'] and sorted(b['onde'] for b in r['brani'].values()) == [0, 1], r"
-      - name: Pacchetto
+      - name: Installer per Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q "/DAppVersion=${{ needs.versione.outputs.v }}" installer\windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # prova: installa, avvia la copia installata, disinstalla
+          $p = Start-Process ./EngineToRekordbox_Setup.exe -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installazione: $($p.ExitCode)" }
+          $d = "$env:LOCALAPPDATA\Programs\EngineToRekordbox"
+          if (-not (Test-Path "$d\Istruzioni.pdf")) { throw "mancano le istruzioni" }
+          $p = Start-Process "$d\EngineToRekordbox.exe" -ArgumentList '--converti usb prova2.xml' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path prova2.xml)) { throw "l'app installata non funziona" }
+          Start-Process "$d\unins000.exe" -ArgumentList '/VERYSILENT' -Wait
+          Start-Sleep 3
+          if (Test-Path "$d\EngineToRekordbox.exe") { throw "disinstallazione non riuscita" }
+          New-Item -ItemType Directory pacchetto | Out-Null
+          Copy-Item dist/EngineToRekordbox.exe, LEGGIMI.txt, risorse/Istruzioni.pdf pacchetto
+          Compress-Archive pacchetto/* EngineToRekordbox_Windows.zip
+      - name: Immagine disco per Mac
+        if: runner.os == 'macOS'
         run: |
           mkdir pacchetto
-          cp LEGGIMI.txt pacchetto/
-          Z="EngineToRekordbox_${{ matrix.nome }}.zip"
-          if [ "$RUNNER_OS" = Windows ]; then
-            cp dist/EngineToRekordbox.exe pacchetto/
-            (cd pacchetto && 7z a "../$Z" . > /dev/null)
-          else
-            ditto dist/EngineToRekordbox.app pacchetto/EngineToRekordbox.app
-            ditto -c -k --sequesterRsrc pacchetto "$Z"
-          fi
+          ditto dist/EngineToRekordbox.app pacchetto/EngineToRekordbox.app
+          cp risorse/Istruzioni.pdf pacchetto/
+          ln -s /Applications pacchetto/Applicazioni
+          D="EngineToRekordbox_${{ matrix.nome }}.dmg"
+          for i in 1 2 3 4 5; do      # a volte il disco risulta occupato
+            hdiutil create -volname EngineToRekordbox -srcfolder pacchetto -fs HFS+ -format UDZO -ov "$D" && break
+            sleep 10
+          done
+          hdiutil attach "$D" -nobrowse -mountpoint "$PWD/disco"
+          disco/EngineToRekordbox.app/Contents/MacOS/EngineToRekordbox --converti usb prova2.xml
+          test -f prova2.xml
+          hdiutil detach disco -force
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.nome }}
-          path: EngineToRekordbox_*.zip
+          path: |
+            EngineToRekordbox_*.zip
+            EngineToRekordbox_*.exe
+            EngineToRekordbox_*.dmg
+          if-no-files-found: error
 
   release:
     needs: [versione, app]
@@ -112,4 +142,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ needs.versione.outputs.v }}
-        run: gh release create "v$V" pacchetti/*.zip --target "$GITHUB_SHA" --title "EngineToRekordbox $V" --notes-file NOTE_RELEASE.md
+        run: |
+          cp risorse/Istruzioni.pdf pacchetti/EngineToRekordbox_Istruzioni.pdf
+          gh release create "v$V" pacchetti/* --target "$GITHUB_SHA" --title "EngineToRekordbox $V" --notes-file NOTE_RELEASE.md
