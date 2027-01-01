@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install pyinstaller pytest
+      - run: python -m pip install pyinstaller pytest pyrekordbox
       - run: python -m pytest tests -q
       - name: Compila per Windows
         if: runner.os == 'Windows'

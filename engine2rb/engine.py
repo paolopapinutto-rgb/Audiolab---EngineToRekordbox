@@ -4,11 +4,15 @@ import os
 import shutil
 import sqlite3
 import string
+import struct
 import sys
 import tempfile
+import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+
+from . import prestazioni
 
 TONALITA = ["C", "Am", "G", "Em", "D", "Bm", "A", "F#m", "E", "Dbm", "B", "Abm",
             "F#", "Ebm", "Db", "Bbm", "Ab", "Fm", "Eb", "Cm", "Bb", "Gm", "F", "Dm"]
@@ -42,6 +46,8 @@ class Brano:
     frequenza: int = 44100
     sul_usb: str = ""           # percorso dalla radice della chiavetta
     anlz: str = ""              # file di analisi Pioneer
+    griglia: list = field(default_factory=list)     # (battito 1-4, bpm, ms)
+    cue: list = field(default_factory=list)         # prestazioni.Cue
 
 
 @dataclass
@@ -60,6 +66,7 @@ class Libreria:
     playlist: list
     streaming: int = 0          # brani in streaming, senza file
     voci_perse: int = 0         # voci di playlist senza brano corrispondente
+    illeggibili: int = 0        # brani con griglia o cue rovinati
 
     @property
     def mancanti(self):
@@ -215,6 +222,8 @@ def _leggi_db(db, lib):
             aggiunto=_data(r.get("dateAdded")))
         origine[(_testo(r.get("originDatabaseUuid")), r.get("originTrackId"))] = r["id"]
 
+    illeggibili = _leggi_prestazioni(db, brani)
+
     # voci delle playlist
     voci, perse = {}, 0
     for r in db.execute("SELECT * FROM PlaylistEntity ORDER BY id"):
@@ -247,4 +256,23 @@ def _leggi_db(db, lib):
     for padre in list(livelli):
         if padre and padre not in esistenti:
             radice += albero(padre)
-    return Libreria(lib, versione, brani, radice, streaming, perse)
+    return Libreria(lib, versione, brani, radice, streaming, perse, illeggibili)
+
+
+def _leggi_prestazioni(db, brani):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='PerformanceData'").fetchone():
+        return 0
+    guasti = 0
+    for riga in db.execute("SELECT * FROM PerformanceData"):
+        r = dict(riga)
+        b = brani.get(r.get("trackId", r.get("id")))
+        if b is None:
+            continue
+        try:
+            freq, b.griglia = prestazioni.griglia(r.get("beatData"), b.durata)
+            b.frequenza = freq or b.frequenza
+            b.cue = (prestazioni.cue(r.get("quickCues"), b.frequenza)
+                     + prestazioni.loop(r.get("loops"), b.frequenza, b.bpm))
+        except (ValueError, IndexError, struct.error, zlib.error):
+            guasti += 1
+    return guasti

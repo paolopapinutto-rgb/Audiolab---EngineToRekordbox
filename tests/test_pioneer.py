@@ -1,5 +1,7 @@
 import os
+import struct
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -7,7 +9,7 @@ import pytest
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
 import finta
 import lettore
-from engine2rb import chiavetta, engine, pdb
+from engine2rb import anlz, chiavetta, engine, pdb
 from test_conversione import impronta
 
 
@@ -36,6 +38,77 @@ def test_chiavetta(usb):
     assert [(p["nome"], p["padre"], p["ordine"], p["cartella"], p["brani"]) for p in c["playlist"].values()] == [
         ("Prima & <test>", 0, 0, True, []), ("Prima & <test>", 1, 0, False, [2, 1]),
         ("Dentro", 1, 1, False, [1]), ("Seconda", 0, 1, False, [1])]
+
+
+def analisi(usb, n, est):
+    f = usb / contenuto(usb)["brani"][n]["anlz"].lstrip("/")
+    return anlz.dividi(f.with_suffix("." + est).read_bytes())
+
+
+def voci(sez):
+    o, uscita = struct.unpack_from(">I", sez, 4)[0], []
+    while o < len(sez):
+        n = struct.unpack_from(">I", sez, o + 8)[0]
+        uscita.append(sez[o:o + n])
+        o += n
+    return uscita
+
+
+def test_cartella_analisi():
+    """Percorsi e cartelle presi da esportazioni vere di rekordbox."""
+    assert anlz.cartella("/Contents/Loopmasters/UnknownAlbum/Demo Track 1.mp3") == "/PIONEER/USBANLZ/P016/0000875E"
+    assert anlz.cartella("/Contents/Loopmasters/UnknownAlbum/Demo Track 2.mp3") == "/PIONEER/USBANLZ/P053/0001D21F"
+    assert anlz.cartella("/Contents/UnknownArtist/UnknownAlbum/NOISE.wav") == "/PIONEER/USBANLZ/P019/00020AA9"
+
+
+def test_griglia_e_cue(usb):
+    lib = engine.leggi(usb)
+    assert lib.illeggibili == 1
+    chiavetta.rendi_compatibile(lib)
+    dat, ext = analisi(usb, 1, "DAT"), analisi(usb, 1, "EXT")
+    assert dat[b"PPTH"][0][16:].decode("utf-16-be") == "/Engine Library/Music/uno.mp3\0"
+    g = dat[b"PQTZ"][0]
+    battiti = [struct.unpack_from(">HHI", g, o) for o in range(24, len(g), 8)]
+    assert struct.unpack_from(">I", g, 20)[0] == len(battiti)
+    assert battiti[:3] == [(1, 12000, 100), (2, 12000, 600), (3, 12000, 1100)]
+    assert battiti[199:202] == [(4, 12000, 99600), (1, 6000, 100100), (2, 6000, 101100)]
+    assert battiti[-1][2] <= 301000
+    hot, mem = dat[b"PCOB"]
+    (a,), (m1, m2) = voci(hot), voci(mem)
+    assert struct.unpack_from(">I", a, 12)[0] == 1 and a[28] == 1
+    assert struct.unpack_from(">II", a, 32) == (100, 0xffffffff)
+    assert (m1[28], struct.unpack_from(">II", m1, 32)) == (2, (1000, 2875))     # loop di 4 battute
+    assert (m2[28], struct.unpack_from(">I", m2, 32)[0]) == (1, 200)            # cue principale
+    assert [len(voci(x)) for x in ext[b"PCOB"]] == [1, 0]                       # hot cue E
+    e, a = voci(ext[b"PCO2"][0])
+    n = struct.unpack_from(">I", e, 40)[0]
+    assert e[44:44 + n].decode("utf-16-be") == "Dròp\0" and e[44 + n:48 + n] == bytes([1, 0, 0, 255])
+    assert struct.unpack_from(">HH", voci(ext[b"PCO2"][1])[0], 36) == (4, 1)
+
+
+def test_correzione_mp3(usb):
+    chiavetta.rendi_compatibile(engine.leggi(usb), sposta_mp3=-26)
+    dat = analisi(usb, 1, "DAT")
+    assert struct.unpack_from(">HHI", dat[b"PQTZ"][0], 24) == (1, 12000, 74)
+    assert struct.unpack_from(">I", voci(dat[b"PCOB"][0])[0], 32)[0] == 74
+
+
+def test_analisi_con_altro_lettore(usb):
+    lettura = pytest.importorskip("pyrekordbox.anlz")
+    chiavetta.rendi_compatibile(engine.leggi(usb))
+    for n in (1, 2):
+        f = usb / contenuto(usb)["brani"][n]["anlz"].lstrip("/")
+        a = lettura.AnlzFile.parse_file(f)
+        assert a.get("PPTH").endswith(f.suffix and contenuto(usb)["brani"][n]["file"])
+        lettura.AnlzFile.parse_file(f.with_suffix(".EXT"))
+
+
+def test_annulla(usb):
+    ferma = threading.Event()
+    with pytest.raises(chiavetta.Annullato):
+        chiavetta.rendi_compatibile(engine.leggi(usb), ferma=ferma, avanza=lambda i, n: ferma.set())
+    assert not (usb / "PIONEER/rekordbox").exists()
+    assert chiavetta.rendi_compatibile(engine.leggi(usb)) == 2
 
 
 def test_ripetere(usb):

@@ -1,7 +1,35 @@
 """Crea una chiavetta Engine finta, con le tabelle dello schema 3.0."""
 import sqlite3
+import struct
 import sys
+import zlib
 from pathlib import Path
+
+
+def blob(d):
+    return struct.pack(">I", len(d)) + zlib.compress(d)
+
+
+def griglia(freq, marcatori):
+    g = struct.pack(">q", len(marcatori)) + b"".join(struct.pack("<dqii", s, b, 0, 0) for s, b in marcatori)
+    return blob(struct.pack(">ddB", freq, 300 * freq, 1) + g + g)
+
+
+def cue(punti, principale):
+    d = struct.pack(">q", 8)
+    for i in range(8):
+        nome, pos, rgb = punti.get(i, ("", -1.0, (0, 0, 0)))
+        n = nome.encode()
+        d += bytes([len(n)]) + n + struct.pack(">d4B", pos, 255, *rgb)
+    return blob(d + struct.pack(">dBd", principale, 1, principale))
+
+
+def loop(punti):
+    d = struct.pack("<q", 8)
+    for i in range(8):
+        nome, a, b = punti.get(i, ("", -1.0, -1.0))
+        d += bytes([len(nome)]) + nome.encode() + struct.pack("<dd6B", a, b, a >= 0, b >= 0, 255, 0, 0, 255)
+    return d
 
 
 def crea(radice):
@@ -23,6 +51,8 @@ def crea(radice):
       nextListId INTEGER);
     CREATE TABLE PlaylistEntity (id INTEGER PRIMARY KEY, listId INTEGER, trackId INTEGER,
       databaseUuid TEXT, nextEntityId INTEGER);
+    CREATE TABLE PerformanceData (trackId INTEGER PRIMARY KEY, trackData BLOB,
+      overviewWaveFormData BLOB, beatData BLOB, quickCues BLOB, loops BLOB);
     INSERT INTO Information VALUES (1,'U1',3,0,0);
     INSERT INTO Playlist VALUES (1,'Seconda',0,0),(2,'Prima & <test>',0,1),(3,'Dentro',2,0);
     INSERT INTO PlaylistEntity VALUES
@@ -37,6 +67,13 @@ def crea(radice):
         (2, "Music/due è & #2.wav", None, "Caio & C", 120, None, 7, 0, 200, None, None, None, "ALTRO", 78),
         (3, "../Contents/manca.flac", "Manca", None, None, None, None, None, None, None, None, None, "ALTRO", 79),
         (4, None, "Streaming", None, None, None, None, None, None, None, None, "TIDAL", "ALTRO", 80)])
+    # brano 1: 120 bpm a 44100 Hz, primo battere a 0,1 s; poi 60 bpm dal battito 200
+    passo = 44100 * 60 / 120
+    db.execute("INSERT INTO PerformanceData VALUES (1, NULL, NULL, ?, ?, ?)", (
+        griglia(44100.0, [(4410 - 4 * passo, -4), (4410 + 200 * passo, 200), (4410 + 1000 * passo, 600)]),
+        cue({0: ("Intro", 4410.0, (255, 0, 0)), 4: ("Dròp", 441000.0, (0, 0, 250))}, 8820.0),
+        loop({0: ("Giro", 44100.0, 44100.0 + 4 * 44100 * 60 / 127.98)})))
+    db.execute("INSERT INTO PerformanceData VALUES (2, NULL, NULL, ?, NULL, NULL)", (b"rovinato!",))
     db.commit()
     db.close()
 

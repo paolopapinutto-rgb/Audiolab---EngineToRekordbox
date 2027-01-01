@@ -3,8 +3,9 @@ Scrive solo dentro la cartella PIONEER; brani e libreria Engine non si toccano."
 import hashlib
 import json
 import os
+from dataclasses import replace
 
-from . import NOME, __version__, pdb
+from . import NOME, __version__, anlz, pdb
 from .engine import ErroreEngine
 
 REGISTRO = "engine2rb.json"
@@ -18,14 +19,15 @@ class Annullato(ErroreEngine):
     pass
 
 
-def _scrivi(percorso, dati):
+def _scrivi(percorso, dati, sicuro=True):
     percorso.parent.mkdir(parents=True, exist_ok=True)
     tmp = percorso.with_name(percorso.name + ".tmp")
     try:
         with open(tmp, "wb") as f:
             f.write(dati)
-            f.flush()
-            os.fsync(f.fileno())
+            if sicuro:          # lento sulle chiavette: solo per i file importanti
+                f.flush()
+                os.fsync(f.fileno())
         os.replace(tmp, percorso)
     finally:
         tmp.unlink(missing_ok=True)
@@ -95,17 +97,49 @@ def brani_adatti(libreria):
     return buoni
 
 
-def rendi_compatibile(libreria, sostituisci=False):
-    """Ritorna quanti brani sono stati scritti."""
+def assegna_analisi(brani):
+    """Dà a ogni brano il suo file di analisi; se due cadono nella stessa cartella cambia il numero."""
+    usati = {}
+    for b in brani:
+        c = anlz.cartella(b.sul_usb)
+        n = usati[c] = usati.get(c, -1) + 1
+        b.anlz = f"{c}/ANLZ{n:04d}.DAT"
+
+
+def sposta(brano, ms):
+    """Copia del brano con griglia e cue spostate di «ms» millisecondi."""
+    if not ms:
+        return brano
+    return replace(
+        brano, griglia=[(n, v, t + ms) for n, v, t in brano.griglia if t + ms >= 0],
+        cue=[replace(c, ms=max(0, c.ms + ms), fine=c.fine and max(1, c.fine + ms)) for c in brano.cue])
+
+
+def rendi_compatibile(libreria, sostituisci=False, sposta_mp3=0, avanza=None, ferma=None):
+    """avanza(fatti, totale) viene chiamata a ogni brano; ferma è un threading.Event.
+    Ritorna quanti brani sono stati scritti."""
     brani = brani_adatti(libreria)
     if not brani:
         raise ErroreEngine("Sulla chiavetta non ho trovato nessun file audio della libreria.")
-    pioneer = libreria.cartella.parent / "PIONEER"
+    radice = libreria.cartella.parent
+    pioneer = radice / "PIONEER"
+    assegna_analisi(brani)
     try:
         registro = controlla(pioneer, sostituisci)
         registro["versione"] = __version__
+        # il registro va scritto per primo: se qualcosa si interrompe si può ripetere
+        _salva_registro(pioneer, registro)
+        for i, b in enumerate(brani):
+            if ferma and ferma.is_set():
+                raise Annullato("Interrotto: premi di nuovo «Rendi compatibile» per finire.")
+            if avanza:
+                avanza(i, len(brani))
+            spostato = sposta(b, sposta_mp3 if b.percorso.suffix.lower() == ".mp3" else 0)
+            base = radice / b.anlz.lstrip("/")
+            for est, dati in anlz.crea(spostato).items():
+                _scrivi(base.with_suffix("." + est), dati, sicuro=False)
+            registro["brani"][b.sul_usb] = {"anlz": b.anlz}
         dati = pdb.crea(brani, libreria.playlist)
-        # il registro va scritto prima: se qualcosa si interrompe si può ripetere
         registro["pdb"] = hashlib.md5(dati).hexdigest()
         _salva_registro(pioneer, registro)
         _scrivi(pioneer / "rekordbox" / "export.pdb", dati)
