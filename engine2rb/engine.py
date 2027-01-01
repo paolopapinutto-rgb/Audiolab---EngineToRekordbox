@@ -48,6 +48,7 @@ class Brano:
     anlz: str = ""              # file di analisi Pioneer
     griglia: list = field(default_factory=list)     # (battito 1-4, bpm, ms)
     cue: list = field(default_factory=list)         # prestazioni.Cue
+    onda: bytes = b""                               # onda ridotta di Engine
 
 
 @dataclass
@@ -268,6 +269,7 @@ def _leggi_prestazioni(db, brani):
         b = brani.get(r.get("trackId", r.get("id")))
         if b is None:
             continue
+        b.onda = r.get("overviewWaveFormData") or b""
         try:
             freq, b.griglia = prestazioni.griglia(r.get("beatData"), b.durata)
             b.frequenza = freq or b.frequenza

@@ -47,6 +47,9 @@ class Finestra(tk.Tk):
         scelte.pack(side="bottom", fill="x")
         self.barra = ttk.Progressbar(scelte)
         self.barra.pack(side="bottom", fill="x", pady=(6, 0))
+        self.onde = tk.BooleanVar(value=True)
+        ttk.Checkbutton(scelte, text="Crea anche le forme d'onda (la prima volta ci mette di più)",
+                        variable=self.onde).pack(side="top", anchor="w", pady=(0, 4))
         ttk.Label(scelte, text="Sposta griglie e cue degli MP3 di").pack(side="left")
         self.mp3 = ttk.Spinbox(scelte, from_=-100, to=100, width=5, justify="right")
         self.mp3.set("0")
@@ -113,7 +116,7 @@ class Finestra(tk.Tk):
         if self.progresso and self.occupato:
             fatti, totale = self.progresso
             self.barra.configure(maximum=totale, value=fatti)
-            self.stato["text"] = f"Brano {fatti + 1} di {totale}…"
+            self.stato["text"] = f"Fatti {fatti} brani di {totale}…"
         self.after(100, self._controlla)
 
     def chiudi(self):
@@ -172,19 +175,26 @@ class Finestra(tk.Tk):
             messagebox.showerror(NOME, "La correzione degli MP3 deve essere un numero intero.",
                                  parent=self)
             return
+        con_onde = self.onde.get()
         self.ferma.clear()
 
         def avanza(fatti, totale):
             self.progresso = fatti, totale
 
-        def dopo(quanti):
+        def dopo(esito):
+            quanti, note = esito.brani, ""
+            if esito.onde_ridotte:
+                note += (f"{esito.onde_ridotte} brani non si riescono a decodificare: hanno la "
+                         "forma d'onda ridotta di Engine.\n\n")
+            if esito.senza_onda:
+                note += f"{esito.senza_onda} brani sono rimasti senza forma d'onda.\n\n"
             self.stato["text"] = f"Chiavetta pronta: {quanti} brani. " + riassunto(lib)
             messagebox.showinfo(NOME, (
-                f"Fatto: {quanti} brani ora si vedono anche da rekordbox.\n\n"
+                f"Fatto: {quanti} brani ora si vedono anche da rekordbox.\n\n" + note +
                 "Espelli la chiavetta prima di scollegarla.\n\n"
                 "Versione di prova: controllala bene prima di usarla in serata."), parent=self)
         self._in_sottofondo(lambda: chiavetta.rendi_compatibile(
-            lib, sostituisci, mp3, avanza, self.ferma), dopo, "Scrivo la parte Pioneer…")
+            lib, sostituisci, mp3, avanza, self.ferma, con_onde), dopo, "Scrivo la parte Pioneer…")
         self.b_rendi.configure(text="Annulla", state="normal")
 
     def esporta_xml(self):

@@ -1,4 +1,4 @@
-"""Scrittura dei file di analisi Pioneer (ANLZ0000.DAT / .EXT): griglie, cue e loop.
+"""Scrittura dei file di analisi Pioneer (ANLZ0000.DAT / .EXT / .2EX).
 Formato documentato da Deep Symmetry. Numeri big-endian."""
 import struct
 
@@ -44,7 +44,7 @@ def dividi(dati):
     return uscita
 
 
-def _percorso(p):
+def sezione_percorso(p):
     b = p.encode("utf-16-be", "surrogatepass") + b"\0\0"
     return sezione(b"PPTH", struct.pack(">I", len(b)), b)
 
@@ -96,13 +96,23 @@ def _lista2(tipo, cue):
     return sezione(b"PCO2", struct.pack(">IHH", tipo, len(cue), 0), corpo)
 
 
-def crea(brano):
-    """-> {estensione: byte} per un Brano con «sul_usb», «griglia» e «cue»."""
+def crea(brano, onde=None):
+    """-> {estensione: byte} per un Brano con «sul_usb», «griglia» e «cue».
+    onde = {estensione: {nome: sezione}}, come le dà onde.sezioni()."""
     hot = [c for c in brano.cue if c.tasto]
     memoria = [c for c in brano.cue if not c.tasto]
-    testa = _percorso(brano.sul_usb)
-    return {
+    testa = sezione_percorso(brano.sul_usb)
+    onde = onde or {}
+
+    def o(est, *nomi):
+        return [onde[est][n] for n in nomi if n in onde.get(est, {})]
+    uscita = {
         "DAT": documento([testa, _salto(brano.durata * brano.frequenza), _griglia(brano.griglia),
+                          *o("DAT", b"PWAV", b"PWV2"),
                           _lista(1, [c for c in hot if c.tasto <= 3]), _lista(0, memoria)]),
-        "EXT": documento([testa, _lista(1, [c for c in hot if c.tasto > 3]), _lista(0, []),
-                          _lista2(1, hot), _lista2(0, memoria)])}
+        "EXT": documento([testa, *o("EXT", b"PWV3"),
+                          _lista(1, [c for c in hot if c.tasto > 3]), _lista(0, []),
+                          _lista2(1, hot), _lista2(0, memoria), *o("EXT", b"PWV5", b"PWV4")])}
+    if "2EX" in onde:
+        uscita["2EX"] = documento([testa, *o("2EX", b"PWV7", b"PWV6", b"PWVC")])
+    return uscita

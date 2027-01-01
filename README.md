@@ -4,8 +4,8 @@ Rende una chiavetta Engine DJ leggibile anche da rekordbox e dai lettori Pioneer
 I brani non vengono copiati né cambiati: le due librerie usano gli stessi file.
 
 VERSIONE DI PROVA
-Questa versione scrive brani, playlist, griglie, hot cue, cue principale e loop.
-Le forme d'onda arrivano nella prossima. Provala su una copia della chiavetta, non in serata.
+Scrive brani, playlist, griglie, hot cue, cue principale, loop e forme d'onda.
+Provala su una copia della chiavetta, non in serata.
 
 USO
 1. Collega la chiavetta e apri il programma.
@@ -16,6 +16,11 @@ Dopo ogni modifica fatta con Engine, ripeti il passo 2.
 CUE E LOOP
 Le hot cue 1-8 di Engine diventano A-H. I loop diventano loop in memoria, così non
 occupano i posti delle hot cue. La cue principale diventa un punto in memoria.
+
+FORME D'ONDA
+Il programma ascolta ogni brano per disegnarle: la prima volta conta circa un secondo
+a brano, di più con una chiavetta lenta. Le volte dopo fa solo i brani nuovi.
+Le copertine non vengono copiate.
 
 MP3 FUORI TEMPO
 Se sugli MP3 griglie e cue risultano tutte spostate dello stesso poco, scrivi la
@@ -39,3 +44,5 @@ PRIMO AVVIO
 Mac: clic destro sull'app > Apri. Se resta bloccata: Impostazioni di Sistema >
 Privacy e sicurezza > Apri comunque.
 Windows: se compare SmartScreen, Ulteriori informazioni > Esegui comunque.
+
+Il programma usa ffmpeg (ffmpeg.org) per decodificare l'audio.

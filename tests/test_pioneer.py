@@ -9,7 +9,7 @@ import pytest
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
 import finta
 import lettore
-from engine2rb import anlz, chiavetta, engine, pdb
+from engine2rb import anlz, chiavetta, engine, onde, pdb
 from test_conversione import impronta
 
 
@@ -25,7 +25,7 @@ def contenuto(usb):
 
 def test_chiavetta(usb):
     prima = impronta(usb)
-    assert chiavetta.rendi_compatibile(engine.leggi(usb)) == 2
+    assert chiavetta.rendi_compatibile(engine.leggi(usb)).brani == 2
     dopo = impronta(usb)
     assert {k: v for k, v in dopo.items() if "PIONEER" not in Path(k).parts} == prima
     c = contenuto(usb)
@@ -103,12 +103,42 @@ def test_analisi_con_altro_lettore(usb):
         lettura.AnlzFile.parse_file(f.with_suffix(".EXT"))
 
 
+def test_onde(usb):
+    e = chiavetta.rendi_compatibile(engine.leggi(usb))
+    assert (e.onde_ridotte, e.senza_onda) == (1, 0)     # uno.mp3 è rotto: onda di Engine
+    for n, secondi in ((1, 300), (2, 4)):
+        d = {x: analisi(usb, n, x) for x in ("DAT", "EXT", "2EX")}
+        for x, nome, testa, voce, quante in (
+                ("DAT", b"PWAV", 20, 1, 400), ("DAT", b"PWV2", 20, 1, 100), ("EXT", b"PWV4", 24, 6, 1200),
+                ("2EX", b"PWV6", 20, 3, 1200), ("EXT", b"PWV3", 24, 1, secondi * 150),
+                ("EXT", b"PWV5", 24, 2, secondi * 150), ("2EX", b"PWV7", 24, 3, secondi * 150)):
+            s = d[x][nome][0]
+            assert struct.unpack_from(">I", s, 4)[0] == testa and len(s) == testa + voce * quante
+    s = d["EXT"][b"PWV5"][0][24:]
+    forte, muto = struct.unpack_from(">H", s, 200)[0], struct.unpack_from(">H", s, 1000)[0]
+    assert forte >> 13 == 7 and forte >> 10 & 7 <= 1 and not forte >> 7 & 7 and forte >> 2 & 31 > 25 and muto == 0
+
+
+def test_onde_non_rifatte(usb, monkeypatch):
+    chiavetta.rendi_compatibile(engine.leggi(usb))
+    prima, fatti = analisi(usb, 2, "EXT"), []
+    monkeypatch.setattr(onde, "decodifica", lambda p, f=None: fatti.append(p.name) or [])
+    chiavetta.rendi_compatibile(engine.leggi(usb))
+    assert fatti == ["uno.mp3"] and analisi(usb, 2, "EXT") == prima
+    lib = engine.leggi(usb)
+    chiavetta.rendi_compatibile(lib, con_onde=False, sposta_mp3=5)
+    assert analisi(usb, 2, "EXT") == prima
+    vecchio = usb / contenuto(usb)["brani"][2]["anlz"].lstrip("/")
+    (usb / "Engine Library/Music/due è & #2.wav").unlink()      # brano tolto: via la sua analisi
+    assert chiavetta.rendi_compatibile(engine.leggi(usb)).brani == 1 and not vecchio.exists()
+
+
 def test_annulla(usb):
     ferma = threading.Event()
     with pytest.raises(chiavetta.Annullato):
         chiavetta.rendi_compatibile(engine.leggi(usb), ferma=ferma, avanza=lambda i, n: ferma.set())
     assert not (usb / "PIONEER/rekordbox").exists()
-    assert chiavetta.rendi_compatibile(engine.leggi(usb)) == 2
+    assert chiavetta.rendi_compatibile(engine.leggi(usb)).brani == 2
 
 
 def test_ripetere(usb):

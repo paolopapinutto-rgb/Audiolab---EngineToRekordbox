@@ -1,8 +1,8 @@
-Ora passano anche griglie (anche a tempo variabile), hot cue con nomi e colori, cue principale e loop.
+Ora ci sono anche le forme d'onda: blu, a colori e a tre bande (CDJ-3000). La prima volta serve circa un secondo a brano, poi si fanno solo i brani nuovi.
 
-C'è una correzione in millisecondi per gli MP3, se griglie e cue risultassero spostate. Il pulsante mostra l'avanzamento e si può annullare.
+La chiavetta contiene quindi brani, playlist, griglie, hot cue, loop e forme d'onda, usando gli stessi file audio di Engine.
 
-**Versione di prova:** non ancora verificata con rekordbox e con lettori veri. Mancano le forme d'onda.
+**Versione di prova:** non ancora verificata con rekordbox e con lettori veri. Provala su una copia della chiavetta.
 
 - **Mac con Catalina o Intel:** `EngineToRekordbox_Mac_Intel.zip`
 - **Mac Apple Silicon:** `EngineToRekordbox_Mac_AppleSilicon.zip`

@@ -1,7 +1,9 @@
 """Crea una chiavetta Engine finta, con le tabelle dello schema 3.0."""
+import math
 import sqlite3
 import struct
 import sys
+import wave
 import zlib
 from pathlib import Path
 
@@ -36,8 +38,11 @@ def crea(radice):
     lib = Path(radice) / "Engine Library"
     (lib / "Database2").mkdir(parents=True)
     (lib / "Music").mkdir()
-    for n in ("uno.mp3", "due è & #2.wav"):
-        (lib / "Music" / n).write_bytes(b"x")
+    (lib / "Music" / "uno.mp3").write_bytes(b"x")       # non decodificabile
+    with wave.open(str(lib / "Music" / "due è & #2.wav"), "wb") as w:
+        w.setparams((2, 2, 44100, 0, "NONE", ""))      # 2 s di basso a 60 Hz, poi 2 s di silenzio
+        w.writeframes(b"".join(struct.pack("<hh", *[round(26000 * math.sin(i * 60 * 2 * math.pi / 44100))] * 2)
+                               for i in range(88200)) + bytes(88200 * 4))
     db = sqlite3.connect(lib / "Database2" / "m.db")
     db.executescript("""
     CREATE TABLE Information (id INTEGER PRIMARY KEY, uuid TEXT, schemaVersionMajor INTEGER,
@@ -64,12 +69,13 @@ def crea(radice):
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     db.executemany(riga, [
         (1, "Music/uno.mp3", "Uno", "Tizio", 128, 127.98, 1, 80, 300, 2020, "a\x01b", None, "ALTRO", 77),
-        (2, "Music/due è & #2.wav", None, "Caio & C", 120, None, 7, 0, 200, None, None, None, "ALTRO", 78),
+        (2, "Music/due è & #2.wav", None, "Caio & C", 120, None, 7, 0, 4, None, None, None, "ALTRO", 78),
         (3, "../Contents/manca.flac", "Manca", None, None, None, None, None, None, None, None, None, "ALTRO", 79),
         (4, None, "Streaming", None, None, None, None, None, None, None, None, "TIDAL", "ALTRO", 80)])
     # brano 1: 120 bpm a 44100 Hz, primo battere a 0,1 s; poi 60 bpm dal battito 200
     passo = 44100 * 60 / 120
-    db.execute("INSERT INTO PerformanceData VALUES (1, NULL, NULL, ?, ?, ?)", (
+    db.execute("INSERT INTO PerformanceData VALUES (1, NULL, ?, ?, ?, ?)", (
+        blob(struct.pack(">qqd", 1024, 1024, 300 * 44100 / 1024) + bytes([200, 100, 50]) * 1025),
         griglia(44100.0, [(4410 - 4 * passo, -4), (4410 + 200 * passo, 200), (4410 + 1000 * passo, 600)]),
         cue({0: ("Intro", 4410.0, (255, 0, 0)), 4: ("Dròp", 441000.0, (0, 0, 250))}, 8820.0),
         loop({0: ("Giro", 44100.0, 44100.0 + 4 * 44100 * 60 / 127.98)})))
