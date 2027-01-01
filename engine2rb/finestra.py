@@ -3,7 +3,7 @@ import threading
 import tkinter as tk
 import webbrowser
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from . import NOME, __version__, aggiornamenti, chiavetta, engine, rekordbox
 
@@ -18,6 +18,7 @@ class Finestra(tk.Tk):
         self.coda = queue.Queue()
         self.progresso = None
         self.occupato = False
+        self.mp3 = 0                # correzione degli MP3 in millisecondi
         self.ferma = threading.Event()
         self.protocol("WM_DELETE_WINDOW", self.chiudi)
 
@@ -38,11 +39,14 @@ class Finestra(tk.Tk):
         self.b_rendi = ttk.Button(basso, text="Rendi compatibile", command=self.rendi,
                                   state="disabled")
         self.b_rendi.pack(side="right", anchor="s")
-        self.b_nuova = ttk.Button(basso, text="Aggiornamenti", command=self.cerca_versione)
-        self.b_nuova.pack(side="right", anchor="s")
-        self.b_xml = ttk.Button(basso, text="Solo XML…", command=self.esporta_xml,
-                                state="disabled")
-        self.b_xml.pack(side="right", anchor="s", padx=6)
+        self.b_altro = ttk.Menubutton(basso, text="Altro")
+        self.menu = tk.Menu(self.b_altro, tearoff=False, postcommand=self._prepara_menu)
+        self.menu.add_command(label="Esporta solo XML…", command=self.esporta_xml)
+        self.menu.add_command(label="Correzione MP3…", command=self.correggi_mp3)
+        self.menu.add_separator()
+        self.menu.add_command(label="Aggiornamenti", command=self.cerca_versione)
+        self.b_altro["menu"] = self.menu
+        self.b_altro.pack(side="right", anchor="s", padx=6)
         self.stato = ttk.Label(basso, wraplength=300, justify="left")
         self.stato.pack(side="left", fill="x", expand=True)
 
@@ -53,11 +57,6 @@ class Finestra(tk.Tk):
         self.onde = tk.BooleanVar(value=True)
         ttk.Checkbutton(scelte, text="Crea anche le forme d'onda (la prima volta ci mette di più)",
                         variable=self.onde).pack(side="top", anchor="w", pady=(0, 4))
-        ttk.Label(scelte, text="Sposta griglie e cue degli MP3 di").pack(side="left")
-        self.mp3 = ttk.Spinbox(scelte, from_=-100, to=100, width=5, justify="right")
-        self.mp3.set("0")
-        self.mp3.pack(side="left", padx=4)
-        ttk.Label(scelte, text="ms (0 se sono già giusti)").pack(side="left")
 
         centro = ttk.Frame(self, padding=(14, 4))
         centro.pack(fill="both", expand=True)
@@ -80,7 +79,7 @@ class Finestra(tk.Tk):
         self.occupato = True
         self.progresso = None
         self.stato["text"] = messaggio
-        for b in (self.b_aggiorna, self.b_sfoglia, self.b_rendi, self.b_xml, self.b_nuova):
+        for b in (self.b_aggiorna, self.b_sfoglia, self.b_rendi, self.b_altro):
             b["state"] = "disabled"
         self.scelta["state"] = "disabled"
 
@@ -100,7 +99,7 @@ class Finestra(tk.Tk):
             self.barra["value"] = 0
             self.b_rendi["text"] = "Rendi compatibile"
             self.occupato = False
-            self.b_aggiorna["state"] = self.b_sfoglia["state"] = self.b_nuova["state"] = "normal"
+            self.b_aggiorna["state"] = self.b_sfoglia["state"] = self.b_altro["state"] = "normal"
             self.scelta["state"] = "readonly"
             if isinstance(errore, chiavetta.DaConfermare):
                 self.stato["text"] = riassunto(self.libreria)
@@ -114,7 +113,6 @@ class Finestra(tk.Tk):
             else:
                 dopo(esito)
             pronta = "normal" if self.libreria and not self.occupato else "disabled"
-            self.b_xml["state"] = pronta
             if not self.occupato:       # altrimenti è «Annulla» e resta attivo
                 self.b_rendi["state"] = pronta
         if self.progresso and self.occupato:
@@ -181,6 +179,20 @@ class Finestra(tk.Tk):
             nome = f"{b.artista} - {b.titolo}" if b.artista else b.titolo
             self.albero.insert("tutti", "end", text=nome + ("" if b.esiste else "  (file non trovato)"))
 
+    def _prepara_menu(self):
+        self.menu.entryconfigure(0, state="normal" if self.libreria else "disabled")
+        self.menu.entryconfigure(1, label=f"Correzione MP3 ({self.mp3:+d} ms)…" if self.mp3
+                                 else "Correzione MP3…")
+
+    def correggi_mp3(self):
+        n = simpledialog.askinteger(NOME, (
+            "Solo per gli MP3: di quanti millisecondi spostare griglie e cue?\n\n"
+            "0 = nessuna correzione\n"
+            "numero negativo = le anticipa, positivo = le ritarda"),
+            parent=self, initialvalue=self.mp3, minvalue=-100, maxvalue=100)
+        if n is not None:
+            self.mp3 = n
+
     def cerca_versione(self):
         prima = self.stato["text"]
 
@@ -200,12 +212,6 @@ class Finestra(tk.Tk):
             self.b_rendi["state"] = "disabled"
             return
         lib = self.libreria
-        try:
-            mp3 = int(self.mp3.get() or 0)
-        except ValueError:
-            messagebox.showerror(NOME, "La correzione degli MP3 deve essere un numero intero.",
-                                 parent=self)
-            return
         con_onde = self.onde.get()
         self.ferma.clear()
 
@@ -225,7 +231,7 @@ class Finestra(tk.Tk):
                 "Espelli la chiavetta prima di scollegarla.\n\n"
                 "Versione di prova: controllala bene prima di usarla in serata."), parent=self)
         self._in_sottofondo(lambda: chiavetta.rendi_compatibile(
-            lib, sostituisci, mp3, avanza, self.ferma, con_onde), dopo, "Scrivo la parte Pioneer…")
+            lib, sostituisci, self.mp3, avanza, self.ferma, con_onde), dopo, "Scrivo la parte Pioneer…")
         self.b_rendi.configure(text="Annulla", state="normal")
 
     def esporta_xml(self):

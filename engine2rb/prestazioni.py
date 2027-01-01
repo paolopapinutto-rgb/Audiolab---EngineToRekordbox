@@ -78,7 +78,15 @@ def cue(blob, freq):
     return uscita
 
 
-def loop(blob, freq, bpm=0):
+def bpm_principale(battiti):
+    """Il BPM che dura di più nella griglia."""
+    durate = {}
+    for _, bpm, _ in battiti:
+        durate[round(bpm, 2)] = durate.get(round(bpm, 2), 0) + 60 / bpm
+    return max(durate, key=durate.get) if durate else 0
+
+
+def loop(blob, freq, battiti=()):
     """I loop di Engine diventano loop in memoria: le hot cue restano al loro posto."""
     if not blob or len(blob) < 8 or not freq:
         return []
@@ -87,9 +95,11 @@ def loop(blob, freq, bpm=0):
         n = blob[o]
         inizio, fine, si, sf, _, r, g, b = struct.unpack_from("<dd6B", blob, o + 1 + n)
         if si and sf and 0 <= inizio < fine:
-            battiti = (fine - inizio) / freq * bpm / 60
-            intera = round(battiti)
-            esatta = intera if intera in (1, 2, 4, 8, 16, 32, 64) and abs(battiti - intera) < .05 else 0
+            ms = inizio * 1000 / freq
+            bpm = next((v for _, v, t in reversed(battiti) if t <= ms + 1), battiti[0][1] if battiti else 0)
+            lungo = (fine - inizio) / freq * bpm / 60
+            intera = round(lungo)
+            esatta = intera if intera in (1, 2, 4, 8, 16, 32, 64) and abs(lungo - intera) < .05 else 0
             uscita.append(Cue(round(inizio * 1000 / freq), max(round(fine * 1000 / freq), 1), 0,
                               _testo(blob[o + 1:o + 1 + n]), (r, g, b), esatta))
         o += 23 + n

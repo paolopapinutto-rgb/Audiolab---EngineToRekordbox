@@ -273,8 +273,10 @@ def _leggi_prestazioni(db, brani):
         try:
             freq, b.griglia = prestazioni.griglia(r.get("beatData"), b.durata)
             b.frequenza = freq or b.frequenza
+            # il BPM salvato da Engine può non seguire le correzioni fatte alla griglia
+            b.bpm = prestazioni.bpm_principale(b.griglia) or b.bpm
             b.cue = (prestazioni.cue(r.get("quickCues"), b.frequenza)
-                     + prestazioni.loop(r.get("loops"), b.frequenza, b.bpm))
+                     + prestazioni.loop(r.get("loops"), b.frequenza, b.griglia))
         except (ValueError, IndexError, struct.error, zlib.error):
             guasti += 1
     return guasti

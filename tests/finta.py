@@ -78,7 +78,7 @@ def crea(radice):
         blob(struct.pack(">qqd", 1024, 1024, 300 * 44100 / 1024) + bytes([200, 100, 50]) * 1025),
         griglia(44100.0, [(4410 - 4 * passo, -4), (4410 + 200 * passo, 200), (4410 + 1000 * passo, 600)]),
         cue({0: ("Intro", 4410.0, (255, 0, 0)), 4: ("Dròp", 441000.0, (0, 0, 250))}, 8820.0),
-        loop({0: ("Giro", 44100.0, 44100.0 + 4 * 44100 * 60 / 127.98)})))
+        loop({0: ("Giro", 44100.0, 44100.0 + 4 * passo)})))
     db.execute("INSERT INTO PerformanceData VALUES (2, NULL, NULL, ?, NULL, NULL)", (b"rovinato!",))
     db.commit()
     db.close()

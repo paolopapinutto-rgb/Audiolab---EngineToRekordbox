@@ -46,7 +46,7 @@ def test_xml(chiavetta, tmp_path):
     assert impronta(chiavetta) == prima     # la chiavetta non viene toccata
     x = ET.parse(f).getroot()
     t = {e.get("TrackID"): e for e in x.find("COLLECTION")}
-    assert t["1"].get("AverageBpm") == "127.98" and t["1"].get("Rating") == "204"
+    assert t["1"].get("AverageBpm") == "60.00" and t["1"].get("Rating") == "204"
     assert t["1"].get("Comments") == "ab"
     loc = t["2"].get("Location")
     assert loc.startswith("file://localhost/") and "#" not in loc and "&" not in loc

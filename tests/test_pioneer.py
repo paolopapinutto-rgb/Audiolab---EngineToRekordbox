@@ -9,7 +9,7 @@ import pytest
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
 import finta
 import lettore
-from engine2rb import anlz, chiavetta, engine, onde, pdb
+from engine2rb import anlz, chiavetta, engine, onde, pdb, prestazioni
 from test_conversione import impronta
 
 
@@ -32,7 +32,7 @@ def test_chiavetta(usb):
     for b in c["brani"].values():
         assert (usb / b["percorso"].lstrip("/")).is_file()
     uno, due = c["brani"][1], c["brani"][2]
-    assert uno["bpm"] == 127.98 and uno["stelle"] == 4 and c["artisti"][uno["artista"]] == "Tizio"
+    assert uno["bpm"] == 60 and uno["stelle"] == 4 and c["artisti"][uno["artista"]] == "Tizio"
     assert c["tonalita"][uno["tonalita"]] == "Am"
     assert due["titolo"] == "due è & #2" and due["tipo"] == 0x0b
     assert [(p["nome"], p["padre"], p["ordine"], p["cartella"], p["brani"]) for p in c["playlist"].values()] == [
@@ -77,13 +77,18 @@ def test_griglia_e_cue(usb):
     (a,), (m1, m2) = voci(hot), voci(mem)
     assert struct.unpack_from(">I", a, 12)[0] == 1 and a[28] == 1
     assert struct.unpack_from(">II", a, 32) == (100, 0xffffffff)
-    assert (m1[28], struct.unpack_from(">II", m1, 32)) == (2, (1000, 2875))     # loop di 4 battute
+    assert (m1[28], struct.unpack_from(">II", m1, 32)) == (2, (1000, 3000))     # loop di 4 battute
     assert (m2[28], struct.unpack_from(">I", m2, 32)[0]) == (1, 200)            # cue principale
     assert [len(voci(x)) for x in ext[b"PCOB"]] == [1, 0]                       # hot cue E
     e, a = voci(ext[b"PCO2"][0])
     n = struct.unpack_from(">I", e, 40)[0]
     assert e[44:44 + n].decode("utf-16-be") == "Dròp\0" and e[44 + n:48 + n] == bytes([1, 0, 0, 255])
     assert struct.unpack_from(">HH", voci(ext[b"PCO2"][1])[0], 36) == (4, 1)
+
+
+def test_bpm_dalla_griglia():
+    assert prestazioni.bpm_principale([(1, 133.0, 0), (2, 119.92, 500), (3, 119.92, 1000)]) == 119.92
+    assert prestazioni.bpm_principale([]) == 0
 
 
 def test_correzione_mp3(usb):

@@ -24,18 +24,23 @@ Le copertine non vengono copiate.
 
 MP3 FUORI TEMPO
 Se sugli MP3 griglie e cue risultano tutte spostate dello stesso poco, scrivi la
-correzione in millisecondi nella casella in basso e premi di nuovo il pulsante.
+correzione in millisecondi in Altro > Correzione MP3 e premi di nuovo "Rendi compatibile".
+Con WAV, AIFF e FLAC non serve.
 
 CHIAVETTA SENZA PLAYLIST
 Si converte lo stesso: in rekordbox trovi i brani in "Tutti i brani".
 
 AGGIORNAMENTI
-Il pulsante "Aggiornamenti" controlla se c'è una versione nuova e la scarica dal
+Altro > Aggiornamenti controlla se c'è una versione nuova e la scarica dal
 browser. "Rileggi" invece legge di nuovo la chiavetta.
 
 COSA SCRIVE
 Solo la cartella PIONEER sulla chiavetta. La libreria Engine e i brani non si
 toccano. Se c'è già una cartella PIONEER fatta da rekordbox, il programma si ferma.
+
+ATTENZIONE
+Non eliminare brani della chiavetta da rekordbox (Dispositivi): i file audio sono gli
+stessi di Engine e potresti perderli da tutte e due le parti.
 
 LETTORI
 - Fino al CDJ-3000: la chiavetta si usa così com'è.
@@ -44,7 +49,7 @@ LETTORI
 - Formatta la chiavetta in FAT32: i lettori meno recenti non leggono exFAT.
 
 SOLO XML
-Il pulsante "Solo XML" crea un file da importare nel programma rekordbox, senza
+Altro > Esporta solo XML crea un file da importare nel programma rekordbox, senza
 scrivere sulla chiavetta.
 
 PRIMO AVVIO

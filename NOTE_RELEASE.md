@@ -1,9 +1,9 @@
-- L'elenco mostra anche **Tutti i brani**, con artista e titolo.
-- Avviso chiaro quando la chiavetta non ha playlist.
-- Nuovo pulsante **Aggiornamenti**: controlla se c'è una versione più recente e la scarica.
-- Il pulsante «Aggiorna» in alto ora si chiama «Rileggi», per non confonderli.
+- Nuovo menu **Altro** con «Esporta solo XML…», «Correzione MP3…» e «Aggiornamenti»: nella finestra resta solo «Rendi compatibile».
+- Il BPM ora viene preso dalla griglia: prima, per i brani con la griglia corretta a mano in Engine, poteva essere sbagliato.
 
-**Versione di prova:** non ancora verificata su lettori veri. Provala su una copia della chiavetta.
+Per aggiornare una chiavetta già fatta, premi di nuovo «Rendi compatibile».
+
+**Versione di prova:** rekordbox legge la chiavetta, ma non è ancora verificata su lettori veri. Provala su una copia.
 
 - **Mac con Catalina o Intel:** `EngineToRekordbox_Mac_Intel.zip`
 - **Mac Apple Silicon:** `EngineToRekordbox_Mac_AppleSilicon.zip`
